@@ -1,16 +1,17 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { getActor, negar } from '@/lib/authz';
 import { getRegistrosRecentes } from '@/lib/google-sheets';
 import type { Alerta, Registro } from '@/types';
 
 export async function GET() {
-  const session = await auth();
-  if (!session?.user || !['admin', 'gestor'].includes(session.user.role ?? '')) {
-    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const actor = await getActor();
+  if (typeof actor === 'string') return negar(actor);
+  if (actor.role !== 'admin' && actor.role !== 'gestor') {
+    return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
   }
 
-  const isGestor = session.user.role === 'gestor';
-  const gestorUnidadeId = session.user.unidadeId;
+  const isGestor = actor.role === 'gestor';
+  const gestorUnidadeId = actor.unidadeId;
 
   const registros = await getRegistrosRecentes(14);
   const hoje = new Date().toISOString().slice(0, 10);

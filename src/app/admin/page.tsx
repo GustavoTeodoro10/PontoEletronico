@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { auth } from '@/lib/auth';
+import { getActor } from '@/lib/authz';
 import {
   getAllRegistrosByDate,
   getAllJustificativas,
@@ -13,10 +13,11 @@ import AdminClient from './AdminClient';
 export const instant = false;
 
 export default async function AdminPage() {
-  const session = await auth();
-  if (!session?.user) redirect('/login');
+  const actor = await getActor();
+  if (actor === 'trocar_senha') redirect('/trocar-senha');
+  if (actor === 'sem_sessao') redirect('/api/auth/expirada');
 
-  const { role, unidadeId: gestorUnidadeId } = session.user;
+  const { role, unidadeId: gestorUnidadeId } = actor;
   if (role !== 'admin' && role !== 'gestor') redirect('/dashboard');
 
   const isGestor = role === 'gestor';
@@ -41,9 +42,11 @@ export default async function AdminPage() {
     ? allRegistrosHoje.filter(r => r.unidadeId === gestorUnidadeId)
     : allRegistrosHoje;
 
-  const funcionarios = isGestor
+  // O hash da senha não pode ir para o navegador.
+  const funcionarios = (isGestor
     ? allFuncionarios.filter(f => f.unidadeId === gestorUnidadeId)
-    : allFuncionarios;
+    : allFuncionarios
+  ).map(({ senhaHash: _, ...f }) => f);
 
   const justificativas = isGestor
     ? allJustificativas.filter(j => cpfsUnidade!.has(j.cpf))

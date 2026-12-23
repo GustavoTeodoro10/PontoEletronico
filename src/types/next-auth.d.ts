@@ -11,6 +11,7 @@ declare module 'next-auth' {
       cargo: string;
       role: 'funcionario' | 'gestor' | 'admin';
       mustChangePassword: boolean;
+      pv: string;
     } & DefaultSession['user'];
   }
 }
@@ -25,5 +26,6 @@ declare module 'next-auth/jwt' {
     cargo?: string;
     role?: 'funcionario' | 'gestor' | 'admin';
     mustChangePassword?: boolean;
+    pv?: string;
   }
 }

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { getActor, negar } from '@/lib/authz';
 import { assinarEspelhoAdmin, getAllAssinaturasPendentes } from '@/lib/google-sheets';
 import { cleanCPF } from '@/lib/cpf';
 
 export async function GET() {
-  const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') {
+  const actor = await getActor();
+  if (typeof actor === 'string') return negar(actor);
+  if (actor.role !== 'admin') {
     return NextResponse.json({ error: 'Apenas administradores.' }, { status: 403 });
   }
   const pendentes = await getAllAssinaturasPendentes();
@@ -13,8 +14,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') {
+  const actor = await getActor();
+  if (typeof actor === 'string') return negar(actor);
+  if (actor.role !== 'admin') {
     return NextResponse.json({ error: 'Apenas administradores.' }, { status: 403 });
   }
 
@@ -23,6 +25,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'CPF, ano e mês são obrigatórios.' }, { status: 400 });
   }
 
-  await assinarEspelhoAdmin(cleanCPF(String(cpf)), Number(ano), Number(mes), session.user.cpf);
+  await assinarEspelhoAdmin(cleanCPF(String(cpf)), Number(ano), Number(mes), actor.cpf);
   return NextResponse.json({ success: true });
 }

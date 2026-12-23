@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Registro, Justificativa, Atestado, Funcionario, Unidade, AssinaturaEspelho, Alerta, BancoHorasMes } from '@/types';
+import type { Registro, Justificativa, Atestado, FuncionarioPublico, Unidade, AssinaturaEspelho, Alerta, BancoHorasMes } from '@/types';
 import { formatCPF, cleanCPF } from '@/lib/cpf';
 import { calcularBancoHorasMes, formatHoras } from '@/lib/banco-horas';
 import EIF_LOGO from '@/lib/eif-logo';
@@ -14,7 +14,7 @@ interface Props {
   justificativas: Justificativa[];
   atestados: Atestado[];
   assinaturasPendentes: AssinaturaEspelho[];
-  funcionarios: Funcionario[];
+  funcionarios: FuncionarioPublico[];
   unidades: Unidade[];
   totalFuncionarios: number;
   hoje: string;
@@ -36,7 +36,7 @@ type Group = 'operacional' | 'gestao' | 'relatorios';
 interface RelatorioData {
   registros: Registro[];
   assinatura: AssinaturaEspelho | null;
-  funcionario: Funcionario | null;
+  funcionario: FuncionarioPublico | null;
   unidade: Unidade | null;
 }
 
@@ -241,7 +241,11 @@ export default function AdminClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status, gestorResposta: justRespostas[id] ?? '' }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        const erro = await res.json().catch(() => null);
+        alert(erro?.error ?? 'Não foi possível concluir.');
+        return;
+      }
       setJustificativas(prev => prev.map(j => j.id === id ? { ...j, status, gestorResposta: justRespostas[id] ?? '' } : j));
     } finally {
       setJustLoading('');
@@ -256,7 +260,11 @@ export default function AdminClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        const erro = await res.json().catch(() => null);
+        alert(erro?.error ?? 'Não foi possível concluir.');
+        return;
+      }
       setAtestados(prev => prev.map(a => a.id === id ? { ...a, status } : a));
     } finally {
       setAteLoading('');
@@ -303,7 +311,7 @@ export default function AdminClient({
   const foraRaio  = registrosHoje.filter(r => r.dentroDoRaio === false).length;
 
   async function handleResetSenha(cpf: string, nome: string) {
-    if (!confirm(`Resetar a senha de ${nome}? A senha temporária será os 6 últimos dígitos do CPF.`)) return;
+    if (!confirm(`Resetar a senha de ${nome}? Será gerada uma nova senha temporária.`)) return;
     setResettingCpf(cpf);
     setResetMsg('');
     const res = await fetch('/api/admin/reset-senha', {
@@ -314,7 +322,7 @@ export default function AdminClient({
     const data = await res.json();
     setResettingCpf('');
     if (res.ok) {
-      setResetMsg(`Senha de ${nome} resetada. Senha temporária: últimos 6 dígitos do CPF.`);
+      setResetMsg(`Senha de ${nome} resetada. Senha temporária (anote agora): ${data.senhaTemporaria}`);
     } else {
       setResetMsg(`Erro: ${data.error}`);
     }
@@ -716,7 +724,7 @@ export default function AdminClient({
                         </p>
                         {a.googleDriveId && (
                           <a
-                            href={`https://drive.google.com/file/d/${a.googleDriveId}/view`}
+                            href={`/api/atestado/${a.id}/arquivo`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-xs text-eif-red font-medium mt-1 inline-flex items-center gap-1"
@@ -834,7 +842,7 @@ export default function AdminClient({
                   <p className="text-xs text-green-700">
                     Senha temporária:{' '}
                     <strong className="font-mono tracking-wider">{cadResult.senhaTemporaria}</strong>
-                    <span className="text-green-500 ml-1">(últimos 6 dígitos do CPF)</span>
+                    <span className="text-green-500 ml-1">(anote agora; não será exibida de novo)</span>
                   </p>
                   <p className="text-xs text-green-500 mt-1">O funcionário deve trocar a senha no primeiro acesso.</p>
                 </div>

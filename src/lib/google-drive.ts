@@ -36,14 +36,17 @@ export async function uploadFileToDrive(
   const fileId = res.data.id!;
   const webViewLink = res.data.webViewLink ?? `https://drive.google.com/file/d/${fileId}/view`;
 
-  // Make the file readable by anyone with the link
-  await drive.permissions.create({
-    fileId,
-    requestBody: { role: 'reader', type: 'anyone' },
-    supportsAllDrives: true,
-  });
-
+  // Sem permissão pública: o arquivo só é entregue pela rota autenticada do app.
   return { fileId, webViewLink };
+}
+
+export async function downloadFileFromDrive(fileId: string): Promise<{ mimeType: string; data: Buffer }> {
+  const drive = getDriveClient();
+  const [meta, media] = await Promise.all([
+    drive.files.get({ fileId, fields: 'mimeType', supportsAllDrives: true }),
+    drive.files.get({ fileId, alt: 'media', supportsAllDrives: true }, { responseType: 'arraybuffer' }),
+  ]);
+  return { mimeType: meta.data.mimeType ?? '', data: Buffer.from(media.data as ArrayBuffer) };
 }
 
 export async function deleteFileFromDrive(fileId: string): Promise<void> {

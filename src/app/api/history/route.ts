@@ -1,18 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { getActor, negar } from '@/lib/authz';
 import { getRegistrosByCPF, getRegistrosByMonth } from '@/lib/google-sheets';
 
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user) {
-    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
-  }
+  const actor = await getActor();
+  if (typeof actor === 'string') return negar(actor);
 
   const { searchParams } = req.nextUrl;
   const year  = searchParams.get('year');
   const month = searchParams.get('month');
 
-  const { cpf } = session.user;
+  const { cpf } = actor;
 
   if (year && month) {
     const registros = await getRegistrosByMonth(cpf, parseInt(year), parseInt(month));

@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { getActor, negar } from '@/lib/authz';
 import { getAllFuncionarios, getAllUnidades, getAllRegistrosByMonth } from '@/lib/google-sheets';
 import { calcularBancoHorasMes } from '@/lib/banco-horas';
 
 export async function GET(request: NextRequest) {
-  const session = await auth();
-  if (!session?.user || !['admin', 'gestor'].includes(session.user.role ?? '')) {
-    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const actor = await getActor();
+  if (typeof actor === 'string') return negar(actor);
+  if (actor.role !== 'admin' && actor.role !== 'gestor') {
+    return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
   }
 
   const { searchParams } = new URL(request.url);
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Parâmetros inválidos' }, { status: 400 });
   }
 
-  if (session.user.role === 'gestor' && session.user.unidadeId !== unidadeId) {
+  if (actor.role === 'gestor' && actor.unidadeId !== unidadeId) {
     return NextResponse.json({ error: 'Não autorizado' }, { status: 403 });
   }
 

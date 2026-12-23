@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { getActor, negar } from '@/lib/authz';
 import { getDispositivosByCPF } from '@/lib/google-sheets';
 
 export async function GET() {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const actor = await getActor();
+  if (typeof actor === 'string') return negar(actor);
 
-  const dispositivos = await getDispositivosByCPF(session.user.cpf);
+  const dispositivos = await getDispositivosByCPF(actor.cpf);
   const ativos = dispositivos
     .filter(d => d.ativo)
     .map(d => ({

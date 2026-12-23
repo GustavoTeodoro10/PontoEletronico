@@ -27,8 +27,3 @@ export function formatCPF(cpf: string): string {
 export function cleanCPF(cpf: string): string {
   return cpf.replace(/\D/g, '');
 }
-
-/** Last 6 digits — used as temp password for new employees */
-export function tempPassword(cpf: string): string {
-  return cleanCPF(cpf).slice(-6);
-}

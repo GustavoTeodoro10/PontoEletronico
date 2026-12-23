@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { auth } from '@/lib/auth';
+import { getActor } from '@/lib/authz';
 import { getRegistrosByMonth, getAssinaturaEspelho, getJustificativasByMonth, getAtestadosByCPF, getUnidadeById } from '@/lib/google-sheets';
 import EspelhoClient from './EspelhoClient';
 
@@ -10,8 +10,9 @@ export default async function EspelhoPage({
 }: {
   searchParams: Promise<{ ano?: string; mes?: string }>;
 }) {
-  const session = await auth();
-  if (!session?.user) redirect('/login');
+  const actor = await getActor();
+  if (actor === 'trocar_senha') redirect('/trocar-senha');
+  if (actor === 'sem_sessao') redirect('/api/auth/expirada');
 
   const params = await searchParams;
   const hoje   = new Date();
@@ -19,20 +20,20 @@ export default async function EspelhoPage({
   const mes    = parseInt(params.mes  || String(hoje.getMonth() + 1));
 
   const [registros, assinatura, justificativas, atestados, unidade] = await Promise.all([
-    getRegistrosByMonth(session.user.cpf, ano, mes),
-    getAssinaturaEspelho(session.user.cpf, ano, mes),
-    getJustificativasByMonth(session.user.cpf, ano, mes),
-    getAtestadosByCPF(session.user.cpf),
-    getUnidadeById(session.user.unidadeId),
+    getRegistrosByMonth(actor.cpf, ano, mes),
+    getAssinaturaEspelho(actor.cpf, ano, mes),
+    getJustificativasByMonth(actor.cpf, ano, mes),
+    getAtestadosByCPF(actor.cpf),
+    getUnidadeById(actor.unidadeId),
   ]);
 
   return (
     <EspelhoClient
-      nome={session.user.primeiroNome}
-      nomeCompleto={session.user.nome}
-      cpf={session.user.cpf}
-      cargo={session.user.cargo ?? ''}
-      matricula={session.user.matricula}
+      nome={actor.primeiroNome}
+      nomeCompleto={actor.nome}
+      cpf={actor.cpf}
+      cargo={actor.cargo ?? ''}
+      matricula={actor.matricula}
       unidade={unidade ?? null}
       registros={registros}
       justificativas={justificativas}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { auth } from '@/lib/auth';
+import { getActor, negar } from '@/lib/authz';
 import { generateRegistrationOptions } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { getDispositivosByCPF } from '@/lib/google-sheets';
@@ -8,11 +8,11 @@ import { signChallenge, getRpConfig } from '@/lib/webauthn-token';
 import type { AuthenticatorTransportFuture } from '@simplewebauthn/types';
 
 export async function GET(_req: NextRequest) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const actor = await getActor();
+  if (typeof actor === 'string') return negar(actor);
 
-  const cpf = session.user.cpf;
-  const nome = session.user.nome ?? session.user.primeiroNome ?? cpf;
+  const cpf = actor.cpf;
+  const nome = actor.nome ?? actor.primeiroNome ?? cpf;
   const { rpId } = getRpConfig();
 
   const existing = await getDispositivosByCPF(cpf);

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
-import { resetFuncionarioSenha } from '@/lib/google-sheets';
+import { getActor, negar } from '@/lib/authz';
+import { resetFuncionarioSenha, desativarDispositivosDoCPF } from '@/lib/google-sheets';
 import { cleanCPF, validateCPF } from '@/lib/cpf';
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user || session.user.role !== 'admin') {
+  const actor = await getActor();
+  if (typeof actor === 'string') return negar(actor);
+  if (actor.role !== 'admin') {
     return NextResponse.json({ error: 'Apenas administradores podem resetar senhas.' }, { status: 403 });
   }
 
@@ -14,11 +15,13 @@ export async function POST(req: NextRequest) {
   if (!validateCPF(cpfLimpo)) {
     return NextResponse.json({ error: 'CPF inválido.' }, { status: 400 });
   }
-  if (cpfLimpo === session.user.cpf.replace(/\D/g, '')) {
+  if (cpfLimpo === cleanCPF(actor.cpf)) {
     return NextResponse.json({ error: 'Use a tela de trocar senha para alterar sua própria senha.' }, { status: 400 });
   }
 
-  await resetFuncionarioSenha(cpfLimpo);
+  const senhaTemporaria = await resetFuncionarioSenha(cpfLimpo);
+  // Biometrias cadastradas antes do reset também deixam de valer.
+  await desativarDispositivosDoCPF(cpfLimpo);
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, senhaTemporaria });
 }

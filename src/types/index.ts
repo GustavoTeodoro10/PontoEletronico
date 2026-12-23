@@ -15,6 +15,9 @@ export interface Funcionario {
   role: 'funcionario' | 'gestor' | 'admin';
 }
 
+/** O que pode ir para o navegador. */
+export type FuncionarioPublico = Omit<Funcionario, 'senhaHash'>;
+
 export interface Unidade {
   id: string;
   nome: string;

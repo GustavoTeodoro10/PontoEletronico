@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { auth } from '@/lib/auth';
+import { getActor, negar } from '@/lib/authz';
 import { verifyRegistrationResponse } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { appendDispositivo } from '@/lib/google-sheets';
 import { verifyChallengeCookie, getRpConfig } from '@/lib/webauthn-token';
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const actor = await getActor();
+  if (typeof actor === 'string') return negar(actor);
 
-  const cpf = session.user.cpf;
+  const cpf = actor.cpf;
   const { rpId, origin } = getRpConfig();
 
   const cookieStore = await cookies();

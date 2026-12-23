@@ -1,5 +1,6 @@
 import { google } from 'googleapis';
 import bcrypt from 'bcryptjs';
+import { gerarSenhaTemporaria } from '@/lib/password';
 import type { Funcionario, Unidade, Registro, Justificativa, Atestado, PunchType, Cobertura, AssinaturaEspelho, Dispositivo } from '@/types';
 
 // ── Auth ───────────────────────────────────────────────────────────────────
@@ -114,7 +115,7 @@ export async function createFuncionario(data: {
   const primeiroNome = partes[0] || '';
   const sobrenome = partes.slice(1).join(' ') || '';
 
-  const senhaTemporaria = data.cpf.replace(/\D/g, '').slice(-6);
+  const senhaTemporaria = gerarSenhaTemporaria();
   const senhaHash = await bcrypt.hash(senhaTemporaria, 12);
 
   await appendRow(TABS.funcionarios, [
@@ -284,7 +285,7 @@ export async function resetFuncionarioSenha(cpf: string): Promise<string> {
   const rows = await getRows(TABS.funcionarios);
   const idx = rows.findIndex(r => r[0]?.replace(/\D/g, '') === cpf.replace(/\D/g, ''));
   if (idx === -1) throw new Error('Funcionário não encontrado');
-  const tempSenha = cpf.replace(/\D/g, '').slice(-6);
+  const tempSenha = gerarSenhaTemporaria();
   const hash = await bcrypt.hash(tempSenha, 12);
   const row = [...rows[idx]];
   row[7] = hash;
@@ -387,6 +388,12 @@ export async function getAtestadosByCPF(cpf: string): Promise<Atestado[]> {
     .filter(r => r[0] && r[1]?.replace(/\D/g, '') === clean)
     .map(rowToAtestado)
     .sort((a, b) => b.dataEnvio.localeCompare(a.dataEnvio));
+}
+
+export async function getAtestadoById(id: string): Promise<Atestado | null> {
+  const rows = await getRows(TABS.atestados);
+  const row = rows.find(r => r[0] === id);
+  return row ? rowToAtestado(row) : null;
 }
 
 export async function updateAtestadoStatus(id: string, status: 'Aprovado' | 'Recusado'): Promise<void> {
@@ -515,6 +522,25 @@ export async function assinarEspelhoAdmin(cpf: string, ano: number, mes: number,
   await updateRow(TABS.assinaturas, idx, row);
 }
 
+// Registro incluído depois da assinatura exige assinar de novo.
+export async function reabrirEspelho(cpf: string, ano: number, mes: number): Promise<void> {
+  let rows: string[][];
+  try { rows = await getRows(TABS.assinaturas); }
+  catch { return; }
+  const idx = rows.findIndex(r =>
+    r[1]?.replace(/\D/g,'') === cpf.replace(/\D/g,'') &&
+    r[3] === String(ano) && r[4] === String(mes)
+  );
+  if (idx === -1) return;
+  const row = [...rows[idx]];
+  row[5] = 'Pendente';
+  row[6] = '';
+  row[7] = 'Pendente';
+  row[8] = '';
+  row[9] = '';
+  await updateRow(TABS.assinaturas, idx, row);
+}
+
 export async function getAllAssinaturasPendentes(): Promise<AssinaturaEspelho[]> {
   let rows: string[][];
   try { rows = await getRows(TABS.assinaturas); }
@@ -586,6 +612,19 @@ export async function getRegistrosRecentes(dias: number): Promise<Registro[]> {
   return rows
     .filter(r => r[0] && r[6] && r[6].slice(0, 10) >= limiteStr)
     .map(rowToRegistro);
+}
+
+export async function desativarDispositivosDoCPF(cpf: string): Promise<void> {
+  let rows: string[][];
+  try { rows = await getRows(TABS.dispositivos); }
+  catch { return; }
+  const clean = cpf.replace(/\D/g, '');
+  for (const [idx, r] of rows.entries()) {
+    if (r[1]?.replace(/\D/g, '') !== clean || r[8] === 'FALSE') continue;
+    const row = [...r];
+    row[8] = 'FALSE';
+    await updateRow(TABS.dispositivos, idx, row);
+  }
 }
 
 export async function deactivateDispositivo(id: string, cpf: string): Promise<void> {

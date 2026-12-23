@@ -31,7 +31,7 @@ export const authConfig: NextAuthConfig = {
       return true;
     },
 
-    jwt({ token, user, trigger, session }) {
+    jwt({ token, user }) {
       if (user) {
         token.cpf                = (user as unknown as Funcionario).cpf;
         token.matricula          = (user as unknown as Funcionario).matricula;
@@ -41,9 +41,7 @@ export const authConfig: NextAuthConfig = {
         token.cargo              = (user as unknown as Funcionario).cargo;
         token.role               = (user as unknown as Funcionario).role;
         token.mustChangePassword = (user as unknown as { mustChangePassword: boolean }).mustChangePassword;
-      }
-      if (trigger === 'update' && session?.mustChangePassword !== undefined) {
-        token.mustChangePassword = session.mustChangePassword;
+        token.pv                 = (user as unknown as { pv: string }).pv;
       }
       return token;
     },
@@ -59,6 +57,7 @@ export const authConfig: NextAuthConfig = {
         cargo:             token.cargo as string,
         role:              token.role as Funcionario['role'],
         mustChangePassword:token.mustChangePassword as boolean,
+        pv:                token.pv as string,
       };
       return session;
     },

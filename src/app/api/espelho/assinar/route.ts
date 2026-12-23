@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { getActor, negar } from '@/lib/authz';
 import { assinarEspelhoFuncionario, getRegistrosByMonth } from '@/lib/google-sheets';
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user) {
-    return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
-  }
+  const actor = await getActor();
+  if (typeof actor === 'string') return negar(actor);
 
   const { ano, mes } = await req.json();
   if (!ano || !mes) {
@@ -14,11 +12,11 @@ export async function POST(req: NextRequest) {
   }
 
   // Verify there are actual registros to sign
-  const registros = await getRegistrosByMonth(session.user.cpf, Number(ano), Number(mes));
+  const registros = await getRegistrosByMonth(actor.cpf, Number(ano), Number(mes));
   if (registros.length === 0) {
     return NextResponse.json({ error: 'Não há registros neste mês para assinar.' }, { status: 400 });
   }
 
-  await assinarEspelhoFuncionario(session.user.cpf, session.user.nome, Number(ano), Number(mes));
+  await assinarEspelhoFuncionario(actor.cpf, actor.nome, Number(ano), Number(mes));
   return NextResponse.json({ success: true });
 }

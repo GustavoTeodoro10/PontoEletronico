@@ -1,22 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
-import { updateAtestadoStatus } from '@/lib/google-sheets';
+import { getActor, negar, podeDecidir } from '@/lib/authz';
+import { getAtestadoById, getFuncionarioByCPF, updateAtestadoStatus } from '@/lib/google-sheets';
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
-  if (session.user.role !== 'admin' && session.user.role !== 'gestor') {
-    return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
-  }
+  const actor = await getActor();
+  if (typeof actor === 'string') return negar(actor);
 
   const { id } = await params;
   const { status } = await req.json();
 
   if (status !== 'Aprovado' && status !== 'Recusado') {
     return NextResponse.json({ error: 'Status inválido.' }, { status: 400 });
+  }
+
+  const atestado = await getAtestadoById(id);
+  if (!atestado) return NextResponse.json({ error: 'Atestado não encontrado.' }, { status: 404 });
+
+  const funcionario = await getFuncionarioByCPF(atestado.cpf);
+  if (!funcionario || !podeDecidir(actor, funcionario)) {
+    return NextResponse.json({ error: 'Você não pode decidir este pedido.' }, { status: 403 });
+  }
+  if (atestado.status !== 'Pendente') {
+    return NextResponse.json({ error: 'Este pedido já foi decidido.' }, { status: 409 });
   }
 
   await updateAtestadoStatus(id, status);

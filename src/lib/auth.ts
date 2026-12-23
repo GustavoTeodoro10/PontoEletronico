@@ -5,6 +5,8 @@ import { getFuncionarioByCPF } from '@/lib/google-sheets';
 import { cleanCPF, validateCPF } from '@/lib/cpf';
 import { authConfig } from '@/lib/auth.config';
 import { verifyWebAuthnToken } from '@/lib/webauthn-token';
+import { passwordVersion } from '@/lib/password';
+import { permitirLogin } from '@/lib/rate-limit';
 
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   ...authConfig,
@@ -15,11 +17,15 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         senha:         { label: 'Senha',         type: 'password' },
         webauthnToken: { label: 'WebAuthn Token', type: 'text' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const cpf          = cleanCPF(String(credentials?.cpf          ?? ''));
         const webauthnToken = String(credentials?.webauthnToken ?? '');
 
         if (!validateCPF(cpf)) return null;
+
+        // Antes de ler a planilha: protege a senha e a cota da API do Google.
+        const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local';
+        if (!(await permitirLogin(ip, cpf))) return null;
 
         const func = await getFuncionarioByCPF(cpf);
         if (!func || !func.ativo) return null;
@@ -43,12 +49,14 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           nome:              func.nome,
           primeiroNome:      func.primeiroNome,
           unidadeId:         func.unidadeId,
+          cargo:             func.cargo,
           role:              func.role,
           mustChangePassword:func.mustChangePassword,
+          pv:                passwordVersion(func.senhaHash),
         };
       },
     }),
   ],
 
-  session: { strategy: 'jwt', maxAge: 30 * 24 * 60 * 60 },
+  session: { strategy: 'jwt', maxAge: 7 * 24 * 60 * 60 },
 });
